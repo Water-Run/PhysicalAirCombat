@@ -1,66 +1,66 @@
-aircraft,cells_per_wing,holes,checks,pumped,pump_cell_litres,feed_zone_equivalent_litres,collector_geometry,feed_volume_basis,basis,reference
-F-20,0,0,0,0,,,,,no wing fuel,
-F-5E,0,0,0,0,,,,,no wing fuel,
-MiG-29A,21,31,2,0,6.613,,installed pump and wet panel,,tools/modeler/aircraft.ts,
-B707-320B,37,57,2,0,47.249,,installed pump and material grid,,model wing stations and structural web rows,
-B737-800,40,61,4,0,22.311 / 35.741,,installed pump and wet panel,,wing-feed.json,https://fliphtml5.com/ognnl/oqul/B737_NG_B1%3AB2%28CFM56%29_-_ATA_26%2C_28%2C_49/
-B747-400,258,435,8,5,719.362 / 275.945,47492.000 / 16550.000,fitted wet compartment,published usable litres,wing-feed.json,https://landrover.narod.ru/gershon/AIRPLANTANK/747-400_operations_manual.pdf#page=872
-A320-214,120,202,7,0,227.647 / 213.819,973.822,fitted wet compartment,model volume fit,wing-feed.json,https://airbusflightinstructor.com/a320/ata-28/ata-28-03-engine-feed-and-main-pumps
-A340-313,123,203,2,1,169.497,,installed pump and wet panel,,model wing stations and structural web rows,
-C-130H,90,129,8,5,238.211 / 159.771,4542.494 / 4921.035,fitted wet compartment,ground quantity converted from US gal,wing-feed.json,https://uniforce-sog.org/wp-content/uploads/2024/07/USCG-Lockheed-C-130-Flight-Manual.pdf#page=75
-F-100D,13,17,2,0,6.579,,installed pump and material grid,,model wing stations and structural web rows,
-F-104G,25,37,2,0,1.607,,installed pump and material grid,,model wing stations and structural web rows,
-F-105D,25,37,2,0,5.075,,installed pump and material grid,,model wing stations and structural web rows,
-F-111F,34,52,2,0,5.726,,installed pump and material grid,,model wing stations and structural web rows,
-F-15C,37,54,2,1,22.867,,installed pump and wet panel,,tools/modeler/eagle.ts,
-F-16C,46,72,2,0,3.769,,installed pump and material grid,,model wing stations and structural web rows,
-F-14B,28,42,2,0,5.084,,installed pump and material grid,,model wing stations and structural web rows,
-F-4E,34,52,2,0,2.054,,installed pump and material grid,,model wing stations and structural web rows,
-F-5A,0,0,0,0,,,,,no wing fuel,
-A-7E,46,72,2,0,3.042,,installed pump and material grid,,model wing stations and structural web rows,
-A-4E,43,67,2,0,3.010,,installed pump and material grid,,model wing stations and structural web rows,
-A-10A,46,72,2,0,1.574,,installed pump and material grid,,model wing stations and structural web rows,
-B-36J,108,150,12,6,1097.597 / 666.550 / 442.637,15919.549 / 15417.982 / 8509.606,fitted wet compartment,published usable quantity converted from US gal,wing-feed.json,https://www.generalstaff.org/CDA/Air/B-36/B-36J_Flight_Manual_11-SEP-1953.pdf#page=33
-B-47E,25,37,2,0,57.160,,installed pump and material grid,,model wing stations and structural web rows,
-B-52H,71,106,2,2,397.745,,installed pump and wet panel,,tools/modeler/strato.ts,
-B-1B,46,72,2,0,65.555,,installed pump and material grid,,model wing stations and structural web rows,
-U-2S,46,72,2,0,10.623,,installed pump and material grid,,model wing stations and structural web rows,
-SR-71A,19,27,2,0,60.086,,installed pump and material grid,,model wing stations and structural web rows,
-F-117A,13,17,2,0,17.911,,installed pump and material grid,,model wing stations and structural web rows,
-MiG-21bis,25,37,2,0,2.935,,installed pump and material grid,,model wing stations and structural web rows,
-Su-15TM,20,21,2,3,9.827,,installed pump and wet panel,,model wing stations and structural web rows,
-Su-27S,22,32,2,0,12.253,,installed pump and material grid,,model wing stations and structural web rows,
-MiG-23MLD,46,72,2,0,3.752,,installed pump and material grid,,model wing stations and structural web rows,
-MiG-25PD,25,37,2,0,9.794,,installed pump and material grid,,model wing stations and structural web rows,
-MiG-31B,31,47,2,0,8.906,,installed pump and material grid,,model wing stations and structural web rows,
-MiG-27K,46,72,2,0,3.782,,installed pump and material grid,,model wing stations and structural web rows,
-MiG-35S,22,32,2,0,6.258,,installed pump and material grid,,model wing stations and structural web rows,
-Tu-144D,156,261,4,3,373.074 / 372.778,2578.271 / 2576.224,fitted wet compartment,model volume fit,wing-feed.json,https://www.nasa.gov/wp-content/uploads/2015/01/601333main_NASAsContributionsToAeronauticsVolume2-ebook.pdf#page=94
-Tu-95MS,25,37,2,0,118.085,,installed pump and material grid,,model wing stations and structural web rows,
-Tu-22K,25,37,2,0,67.057,,installed pump and material grid,,model wing stations and structural web rows,
-Tu-22M3,25,37,2,0,82.753,,installed pump and material grid,,model wing stations and structural web rows,
-Mirage-2000C,43,67,2,0,4.222,,installed pump and material grid,,model wing stations and structural web rows,
-F-CK-1A,21,28,2,1,19.376,,installed pump and wet panel,,tools/modeler/chingkuo.ts,
-J-7G,35,52,2,0,6.583,,installed pump and wet panel,,tools/modeler/chengdu.ts,
-J-8I,24,26,2,4,23.661,,installed pump and wet panel,,model wing stations and structural web rows,
-J-8II-PC,22,32,2,0,7.572,,installed pump and material grid,,model wing stations and structural web rows,
-J-10A,20,24,2,2,20.946,,installed pump and wet panel,,model wing stations and structural web rows,
-J-12,17,21,2,1,19.279,,installed pump and wet panel,,tools/modeler/nanchang.ts,
-Q-5A,28,40,2,0,2.914,,installed pump and material grid,,model wing stations and structural web rows,
-JH-7A,22,32,2,0,9.676,,installed pump and material grid,,model wing stations and structural web rows,
-H-5,44,66,2,1,9.968,,installed pump and material grid,,model wing stations and structural web rows,
-H-6K,25,37,2,0,91.223,,installed pump and material grid,,model wing stations and structural web rows,
-H-6N,48,75,2,1,226.924,,installed pump and wet panel,,tools/modeler/badger_internal.ts,
-SH-5,60,95,8,0,172.575 / 117.829,,fitted wet compartment,,wing-feed.json,
-A380-841,245,408,8,5,987.750 / 469.708,29349.000 / 27632.000,fitted wet compartment,published usable litres,wing-feed.json,https://www.easa.europa.eu/sites/default/files/dfu/TCDS_EASA_A_110_A380_Iss_16_0.pdf#page=13
-B737-200,47,72,4,0,6.152 / 6.152,,installed pump and material grid,,wing-feed.json,https://www.scribd.com/document/556606888/Cockpit-Review-737-200-300
-F-2A,22,32,2,0,6.442,,installed pump and material grid,,model wing stations and structural web rows,
-Su-17M4,42,68,3,0,93.779,,fitted wet compartment,,wing-feed.json,
-Su-22M4,42,68,3,0,93.779,,fitted wet compartment,,wing-feed.json,https://www.wim.wat.edu.pl/wp-content/uploads/2024/01/2_Rozprawa_doktorska_Wojciech_Zielinski.pdf#page=118
-MiG-29M,34,52,2,0,4.373,,installed pump and material grid,,model wing stations and structural web rows,
-FA-18A,34,52,2,0,2.625,,installed pump and material grid,,model wing stations and structural web rows,
-Trident-1E,37,54,2,0,163.084,,installed pump and wet panel,,model wing stations and structural web rows,
-Tu-154,46,72,2,0,320.419,,installed pump and wet panel,,tools/modeler/tupolev_interior.ts,
-Lightning-F6,43,59,1,3,104.938,156.103,fitted wet compartment,model volume fit,wing-feed.json,https://scottbouch.com/rtfm/uk/codified/ap-ad-dap/101/b/10/03-05-06/15a/to-al2/ap101b-1003-5-6-15a-p1-c2.pdf#page=5
-Mirage-2000-5,25,34,2,1,11.557,,installed pump and wet panel,,model wing stations and structural web rows,
-An-22,152,257,2,0,165.380,,installed pump and wet panel,,tools/modeler/antei_interior.ts,
+aircraft,cells_per_wing,holes,checks,pumped,pump_cell_litres,feed_zone_equivalent_litres,collector_geometry,feed_volume_basis,basis,reference,scavenge,scavenge_basis
+F-20,0,0,0,0,,,,,no wing fuel,,0,
+F-5E,0,0,0,0,,,,,no wing fuel,,0,
+MiG-29A,21,31,2,1,6.613,,installed pump and wet panel,,tools/modeler/aircraft.ts,,1,documented
+B707-320B,37,57,2,1,47.249,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+B737-800,40,61,4,0,22.311 / 35.741,,installed pump and wet panel,,wing-feed.json,https://fliphtml5.com/ognnl/oqul/B737_NG_B1%3AB2%28CFM56%29_-_ATA_26%2C_28%2C_49/,0,
+B747-400,258,435,8,6,719.362 / 275.945,47492.000 / 16550.000,fitted wet compartment,published usable litres,wing-feed.json,https://landrover.narod.ru/gershon/AIRPLANTANK/747-400_operations_manual.pdf#page=872,2,assumed
+A320-214,120,202,7,0,227.647 / 213.819,973.822,fitted wet compartment,model volume fit,wing-feed.json,https://airbusflightinstructor.com/a320/ata-28/ata-28-03-engine-feed-and-main-pumps,0,
+A340-313,123,203,2,1,169.497,,installed pump and wet panel,,model wing stations and structural web rows,,0,
+C-130H,90,129,8,6,238.211 / 159.771,4542.494 / 4921.035,fitted wet compartment,ground quantity converted from US gal,wing-feed.json,https://uniforce-sog.org/wp-content/uploads/2024/07/USCG-Lockheed-C-130-Flight-Manual.pdf#page=75,2,documented
+F-100D,13,17,2,1,6.579,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+F-104G,25,37,2,1,1.607,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+F-105D,25,37,2,1,5.075,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+F-111F,34,52,2,1,5.726,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+F-15C,37,54,2,1,22.867,,installed pump and wet panel,,tools/modeler/eagle.ts,,0,
+F-16C,46,72,2,1,3.769,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+F-14B,28,42,2,1,5.084,,installed pump and material grid,,model wing stations and structural web rows,,1,documented
+F-4E,34,52,2,1,2.054,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+F-5A,0,0,0,0,,,,,no wing fuel,,0,
+A-7E,46,72,2,1,3.042,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+A-4E,43,67,2,1,3.010,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+A-10A,46,72,2,1,1.574,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+B-36J,108,150,12,8,1097.597 / 666.550 / 442.637,15919.549 / 15417.982 / 8509.606,fitted wet compartment,published usable quantity converted from US gal,wing-feed.json,https://www.generalstaff.org/CDA/Air/B-36/B-36J_Flight_Manual_11-SEP-1953.pdf#page=33,3,assumed
+B-47E,25,37,2,1,57.160,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+B-52H,70,103,0,6,2040.941 / 1316.690 / 1533.260 / 974.098,25411.670 / 18283.741,fitted wet compartment,tank-plans.json,tools/modeler/strato.ts,https://ocw.mit.edu/courses/16-885j-aircraft-systems-engineering-fall-2004/3ff9e94b5c439382add47c4bd9e5238f_b52_a_1_49.pdf#page=46,0,
+B-1B,46,72,2,1,65.555,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+U-2S,46,72,2,1,10.623,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+SR-71A,19,27,2,1,60.086,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+F-117A,13,17,2,1,17.911,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+MiG-21bis,25,37,2,1,2.935,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+Su-15TM,20,21,2,3,9.827,,installed pump and wet panel,,model wing stations and structural web rows,,0,
+Su-27S,22,32,2,1,12.253,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+MiG-23MLD,46,72,2,1,3.752,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+MiG-25PD,25,37,2,1,9.794,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+MiG-31B,31,47,2,1,8.906,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+MiG-27K,46,72,2,1,3.782,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+MiG-35S,22,32,2,1,6.258,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+Tu-144D,156,261,4,4,373.074 / 372.778,2578.271 / 2576.224,fitted wet compartment,model volume fit,wing-feed.json,https://www.nasa.gov/wp-content/uploads/2015/01/601333main_NASAsContributionsToAeronauticsVolume2-ebook.pdf#page=94,2,assumed
+Tu-95MS,25,37,2,1,118.085,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+Tu-22K,25,37,2,1,67.057,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+Tu-22M3,25,37,2,1,82.753,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+Mirage-2000C,43,67,2,1,4.222,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+F-CK-1A,21,28,2,2,19.376,,installed pump and wet panel,,tools/modeler/chingkuo.ts,,1,assumed
+J-7G,35,52,2,1,6.583,,installed pump and wet panel,,tools/modeler/chengdu.ts,,1,assumed
+J-8I,24,26,2,5,23.661,,installed pump and wet panel,,model wing stations and structural web rows,,1,assumed
+J-8II-PC,22,32,2,1,7.572,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+J-10A,20,24,2,3,20.946,,installed pump and wet panel,,model wing stations and structural web rows,,1,assumed
+J-12,17,21,2,1,19.279,,installed pump and wet panel,,tools/modeler/nanchang.ts,,0,
+Q-5A,28,40,2,1,2.914,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+JH-7A,22,32,2,1,9.676,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+H-5,44,66,2,2,9.968,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+H-6K,25,37,2,1,91.223,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+H-6N,48,75,2,2,226.924,,installed pump and wet panel,,tools/modeler/badger_internal.ts,,1,assumed
+SH-5,60,95,8,2,172.575 / 117.829,,fitted wet compartment,,wing-feed.json,,2,assumed
+A380-841,245,408,8,6,987.750 / 469.708,29349.000 / 27632.000,fitted wet compartment,published usable litres,wing-feed.json,https://www.easa.europa.eu/sites/default/files/dfu/TCDS_EASA_A_110_A380_Iss_16_0.pdf#page=13,2,assumed
+B737-200,47,72,4,1,6.152 / 6.152,,installed pump and material grid,,wing-feed.json,https://www.scribd.com/document/556606888/Cockpit-Review-737-200-300,1,assumed
+F-2A,22,32,2,1,6.442,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+Su-17M4,42,68,3,1,93.779,,fitted wet compartment,,wing-feed.json,,1,assumed
+Su-22M4,42,68,3,1,93.779,,fitted wet compartment,,wing-feed.json,https://www.wim.wat.edu.pl/wp-content/uploads/2024/01/2_Rozprawa_doktorska_Wojciech_Zielinski.pdf#page=118,1,assumed
+MiG-29M,34,52,2,1,4.373,,installed pump and material grid,,model wing stations and structural web rows,,1,assumed
+FA-18A,34,52,2,1,2.625,,installed pump and material grid,,model wing stations and structural web rows,,1,documented
+Trident-1E,37,54,2,0,163.084,,installed pump and wet panel,,model wing stations and structural web rows,,0,
+Tu-154,46,72,2,1,320.419,,installed pump and wet panel,,tools/modeler/tupolev_interior.ts,,1,assumed
+Lightning-F6,43,59,1,3,104.938,156.103,fitted wet compartment,model volume fit,wing-feed.json,https://scottbouch.com/rtfm/uk/codified/ap-ad-dap/101/b/10/03-05-06/15a/to-al2/ap101b-1003-5-6-15a-p1-c2.pdf#page=5,0,
+Mirage-2000-5,25,34,2,2,11.557,,installed pump and wet panel,,model wing stations and structural web rows,,1,assumed
+An-22,152,257,2,1,165.380,,installed pump and wet panel,,tools/modeler/antei_interior.ts,,1,assumed

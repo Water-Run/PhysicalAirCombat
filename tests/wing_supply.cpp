@@ -3,12 +3,17 @@
 // The fixture only chooses the starting state and observes the flight.
 #include <aircombat/flight.hpp>
 #include <aircombat/airfields.hpp>
+#include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <mutex>
 #include <numbers>
+#include <sstream>
 #include <stdexcept>
+#include <thread>
 using namespace aircombat;
 namespace {
 void require(bool ok,const std::string& why){if(!ok)throw std::runtime_error(why);}
@@ -30,10 +35,14 @@ struct Result {
     double accumulator{},delivered{},recharged{};
     double pack_kg[2]{},first_deficit=-1.,flap_kg[2]{},upper_only{};
     int stopped=0;
+    double left=-1.; // on board when the first engine lost its supply
+    std::array<double,3> tanks{};      // the same, by tank
+    std::array<double,2> bank[2]{};    // and by main tank of each wing
+    std::string bays;                  // where it stands in the starboard wing
 };
 
-Result exercise(const Airframe& spec,double charge,const Case& c,int hz,int seconds,double demand=.5){
-    set_physics_hz(hz);
+Result exercise(const Airframe& spec,double charge,const Case& c,int hz,int seconds,double demand=.5,bool first_only=false){
+    if(physics_hz!=hz)set_physics_hz(hz);
     Start start;
     start.aircraft=spec.id;start.fuel=charge;
     Systems system(start);
@@ -147,9 +156,119 @@ Result exercise(const Airframe& spec,double charge,const Case& c,int hz,int seco
                 throw std::runtime_error(start.aircraft+" collector not a subset of wing");
         }
         if(dry==2)r.both+=fixed_dt;
+        if(r.stopped && r.left<0.){
+            r.left=f.fuel_kg;
+            r.tanks={f.tanks_kg[0],f.tanks_kg[1],f.tanks_kg[2]};
+            for(int side=0;side<2;++side)for(int k=0;k<2;++k)r.bank[side][k]=system.state().tanks[side].wing.banks[k].mass_kg;
+        }
+        if(first_only && r.stopped){
+            const auto& wing=system.state().tanks[1].wing;
+            std::ostringstream out;
+            for(std::size_t i=0;i<wing.cells.size();++i)if(wing.cells[i].kg>.01*r.left/wing.cells.size())
+                out<<i<<':'<<std::round(wing.cells[i].kg*10.)*.1<<(wing.cells[i].transfer_kg_s>0.?'+':'-')<<' ';
+            if(wing.plan)for(int j=0;j<wing.plan->ports;++j)
+                out<<"pump "<<wing.plan->pickups()[j].cell<<" p "<<wing.pumps[j].pressure<<" wet "<<wing.pumps[j].wet<<' ';
+            r.bays=out.str();
+            break;
+        }
     }
     require(r.max_error<1.e-5,start.aircraft+" wing mass balance");
     return r;
+}
+
+// Burn what is on board in a steady attitude until the first engine runs dry.
+// What is left then cannot be used. 14 CFR 25.959 sets the unusable fuel by the
+// first sign of malfunction in the worst attitude of normal operation.
+struct Leftover {std::string key;double left[5]{},initial{};std::string note;};
+std::vector<Leftover> leftovers(double charge,double power,int attitudes,const std::vector<std::string>& only={}){
+    std::vector<Leftover> rows;
+    for(const auto key:airframe_ids())if(only.empty() || std::find(only.begin(),only.end(),key)!=only.end())
+        rows.push_back({std::string(key)});
+    constexpr int hz=30;
+    std::atomic<size_t> next{0};
+    std::vector<std::thread> team;
+    std::mutex gate;
+    std::string fault;
+    for(unsigned n=std::clamp(std::thread::hardware_concurrency(),1u,6u);n--;)team.emplace_back([&]{
+        for(size_t i;(i=next++)<rows.size();){
+            auto& row=rows[i];
+            const auto& spec=airframe(row.key);
+            row.initial=charge*spec.fuel_capacity_kg;
+            double rating=0.;
+            for(int e=0;e<spec.engine_count;++e)rating+=design_fuel_flow(spec.units[e]);
+            const double demand=power*rating/spec.engine_count;
+            const int seconds=int(1.1*row.initial/(power*rating))+20;
+            // Nose up and down by 5 degrees, and a wing held 5 degrees low
+            // in a slip. A coordinated turn does not move the surface.
+            constexpr double pitch[]={0.,5.,-5.,0.,0.},bank[]={0.,0.,0.,5.,-5.};
+            for(int k=0;k<attitudes;++k)try{
+                const double up=pitch[k]*std::numbers::pi/180.,low=bank[k]*std::numbers::pi/180.;
+                const Case steady{"steady",-std::sin(low),std::cos(up)*std::cos(low),-std::sin(up)};
+                const auto r=exercise(spec,charge,steady,hz,seconds,demand,true);
+                row.left[k]=std::max(0.,r.left);
+                std::ostringstream out;
+                out<<" ["<<r.tanks[0]<<' '<<r.tanks[1]<<' '<<r.tanks[2]<<" | "<<r.bank[1][0]<<' '<<r.bank[1][1]<<" stopped "<<r.stopped<<" at "<<r.off<<(k?"":" bays "+r.bays)<<']';
+                row.note+=out.str();
+            }catch(const std::exception& e){const std::scoped_lock hold(gate);fault=e.what();}
+        }
+    });
+    for(auto& t:team)t.join();
+    require(fault.empty(),fault);
+    return rows;
+}
+void usable(const std::vector<std::string>& only){
+    std::cout<<"model,initial_kg,left_level_kg,nose_up_kg,nose_down_kg,right_low_kg,left_low_kg,worst_share_of_capacity\n";
+    for(const auto& r:leftovers(.35,.3,5,only)){
+        const double worst=*std::max_element(std::begin(r.left),std::end(r.left));
+        std::cout<<r.key<<','<<r.initial;
+        for(double kg:r.left)std::cout<<','<<kg;
+        std::cout<<','<<worst*.35/r.initial<<(only.empty()?"":r.note)<<'\n';
+    }
+}
+// Certified transports leave 0.1 to 0.5 per cent of their capacity. Long rows of
+// thin bays still hold more here, up to 4.6 per cent in the MiG-23.
+void drain(){
+    for(const auto& r:leftovers(.10,.5,1)){
+        const double share=.10*r.left[0]/r.initial;
+        std::cout<<r.key<<" leaves "<<r.left[0]<<" kg, "<<100.*share<<" per cent of its capacity\n";
+        require(share<.05,r.key+" stops an engine with fuel out of reach");
+    }
+}
+// Two mains on a wing. The one with fuel for longer feeds the engines of both
+// until they are level. Without power nothing is scavenged or fed across.
+void crossfeed(){
+    for(const auto* key:{"B747-400","B-52H","C-130H","B-36J"}){
+        const auto& spec=airframe(key);
+        const auto& layout=fuel_tanks(spec);
+        WingFeed wing;
+        const double capacity=layout.tank[1].share*spec.fuel_capacity_kg;
+        wing.fill(layout,capacity,.15*capacity);
+        const auto geometry=wing.plan->cells();
+        const auto taps=wing.plan->pickups();
+        const auto pumping=[&](double power){for(int i=0;i<240;++i)wing.step(layout,1,{0.,-1.,0.},power,1./120.);};
+        pumping(1.);
+        require(wing.crossfeed<0,std::string(key)+" crossfeeds from level mains");
+        const auto own=[&]{for(int j=0;j<wing.plan->ports;++j)for(int e=0;e<spec.engine_count;e+=2)
+            if(wing.feeds(j,e)!=bool(taps[j].pairs&(1u<<(e/2))))return false;return true;};
+        require(own(),std::string(key)+" main feeds another engine");
+        // Empty half of what one main holds.
+        double spilled=0.;
+        for(std::size_t i=0;i<wing.cells.size();++i)if(geometry[i].bank==0){
+            const double kg=.5*(wing.cells[i].kg-wing.cells[i].riser_kg);
+            wing.cells[i].kg-=kg;spilled+=kg;
+        }
+        wing.accounted_kg-=spilled;
+        pumping(1.);
+        require(wing.crossfeed>0,std::string(key)+" leaves the fuller main to its own engines");
+        for(int j=0;j<wing.plan->ports;++j)for(int e=0;e<spec.engine_count;e+=2)
+            require(wing.feeds(j,e)==(geometry[taps[j].cell].bank==wing.crossfeed),std::string(key)+" crossfeed routing");
+        pumping(0.);
+        for(const auto& pipe:wing.plan->connections())if(pipe.mode==WingValve::scavenge){
+            const auto index=&pipe-wing.plan->connections().data();
+            require(wing.exchanged_kg[index]==0.,std::string(key)+" scavenges without a pump");
+        }
+        require(wing.pressure(0)==0.,std::string(key)+" feeds without a pump");
+    }
 }
 
 void endurance(){
@@ -648,6 +767,9 @@ int main(int argc,char** argv){
     try{
         if(argc>1)std::filesystem::current_path(argv[1]);
         const std::string mode=argc>2?argv[2]:"check";
+        if(mode=="usable"){usable({argv+3,argv+std::max(3,argc)});return 0;}
+        if(mode=="drain"){drain();return 0;}
+        if(mode=="crossfeed"){crossfeed();return 0;}
         if(mode=="endurance"){endurance();return 0;}
         if(mode=="metered"){metered();return 0;}
         if(mode=="routes"){
@@ -683,7 +805,7 @@ int main(int argc,char** argv){
             for(int hz:{30,360,540,720})approach(false,"Tu-144D",8,hz);
             return 0;
         }
-        if(mode=="check"){baffles();transfer_power();rupture();cadence();redistribution();paired_flight(120);pickup_routes(false);survey(false);}
+        if(mode=="check"){baffles();transfer_power();rupture();cadence();redistribution();crossfeed();drain();paired_flight(120);pickup_routes(false);survey(false);}
         approach(mode=="trace");
     }catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';return 1;}
 }

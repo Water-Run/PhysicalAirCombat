@@ -11,6 +11,28 @@
     "Tu-154": {"at":[0.216,0.434,0.681],"drawing":"tools/modeler/tupolev_interior.ts"},
     "An-22": {"at":[0.178,0.423,0.613],"outer":[0.178,0.613],"drawing":"tools/modeler/antei_interior.ts"}
   },
+  "scavenge": {
+    "about": "A pickup at the lowest corner of a main tank, for liquid below the strainer of its boost pump. It runs on fuel from that pump and stops with it. With \"drive\": \"motive\" its motive fuel comes from a pump on the accessory drives of the engines instead. Types without an entry here are an assumption: every tank has a sump to which liquid drains (14 CFR 25.971 for transports, in the ground attitude), and an ejector on the boost pump circuit is a common way to empty it. Place and bore are fitted for all types.",
+    "C-130H": {
+      "evidence": "Water removal system: two ejectors in each tank, connected to the boost pump discharge, draw fuel from the low points between the lower panel risers into the surge box whenever the boost pump runs.",
+      "source": "https://uniforce-sog.org/wp-content/uploads/2024/07/USCG-Lockheed-C-130-Flight-Manual.pdf#page=74"
+    },
+    "F-14B": {
+      "drive": "motive",
+      "evidence": "NAVAIR 01-F14AAD-1, 2.14.4.1, page 2-49. Motive flow fuel drives ejector transfer pumps in both wings.",
+      "source": "NAVAIR 01-F14AAD-1"
+    },
+    "MiG-29A": {
+      "drive": "motive",
+      "evidence": "GAF T.O. 1F-MIG29-1, page 1-41, transfer system. Jet-type transfer pumps in the internal wing tanks run on active fuel from a centrifugal pump on the accessory gearbox.",
+      "source": "https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-1.pdf#page=56"
+    },
+    "FA-18A": {
+      "drive": "motive",
+      "evidence": "Both wing tanks transfer through jet ejectors on motive flow from the boost pumps on the accessory drives. Gravity still moves that fuel at a reduced rate.",
+      "source": "https://navyaviation.tpub.com/14009/Fuel-Transfer-Systems-148.html"
+    }
+  },
   "aircraft": {
     "B737-200": {
       "fore_aft": true,
@@ -78,6 +100,16 @@
       "evidence": "ATA 28. Receiver between RIB1 and RIB2 across both spars, with two pumps. Seven clacks in the A320 family training figure. Web pitch and bores fitted.",
       "source": "https://airbusflightinstructor.com/a320/ata-28/ata-28-03-engine-feed-and-main-pumps",
       "comparison": "https://wiki-airline.de/wikiline/a320neo/training_manual/28/images/28%20Fuel.pdf#page=18"
+    },
+    "B-52H": {
+      "mains": ["MAIN-IN","MAIN-OUT"],
+      "ports": [[2.71,0.344],[8.33,0.344],[9.23,0.344],[16.92,0.344]],
+      "port_mains": [0,0,1,1],
+      "engine_masks": [3,3,12,12],
+      "branch_pumps": 2,
+      "capacity_source": "https://ocw.mit.edu/courses/16-885j-aircraft-systems-engineering-fall-2004/3ff9e94b5c439382add47c4bd9e5238f_b52_a_1_49.pdf#page=46",
+      "evidence": "Table 4 and figure 24 of the case study: four mains, each with four boost pumps behind check valves, each feeding the two engines of one nacelle. Crossfeed valves 9 to 12 closed. The figure gives no pump stations. Two suction stations stand for the four pumps, one near each end of the tank in its deepest spar bay, because the lowest point moves from end to end with pitch on a swept wing that droops. No surge box is shown, so the bay around a pump stays open to its neighbours.",
+      "source": "https://ocw.mit.edu/courses/16-885j-aircraft-systems-engineering-fall-2004/3ff9e94b5c439382add47c4bd9e5238f_b52_a_1_49.pdf#page=48"
     },
     "SH-5": {
       "ribs_m": [3.52,4.24,4.94,6.1,6.82,7.54,9.05,9.77,10.49],

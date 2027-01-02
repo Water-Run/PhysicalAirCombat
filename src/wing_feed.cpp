@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/systems.hpp>
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
@@ -51,6 +52,13 @@ double wetted(double depth,double radius){
     return .5+(std::asin(q)+q*std::sqrt(1.-q*q))/std::numbers::pi;
 }
 
+// Mean head over the wetted part of a round opening. A hole that is not yet
+// covered runs as a weir: its stream is driven by the depth above its lower
+// edge, and liquid below its centre still leaves the cell.
+double opening_head(double depth,double radius){
+    return depth>=radius?depth:std::max(0.,.5*(depth+radius));
+}
+
 } // namespace
 
 double WingPassage::transfer(const WingCharge& a,const WingCharge& b,std::span<const WingPocket> geo,
@@ -60,7 +68,7 @@ double WingPassage::transfer(const WingCharge& a,const WingCharge& b,std::span<c
     // Vented cells, common ullage pressure. Submerged openings see the
     // differential liquid head. A dry receiving port has no back pressure.
     const double ha=a.depth(p.inlet),hb=b.depth(p.outlet);
-    double head=std::max(ha,0.)-std::max(hb,0.);
+    double head=opening_head(ha,p.radius_m*a.acceleration)-opening_head(hb,p.radius_m*b.acceleration);
     const bool active=p.mode!=WingValve::hole && p.mode!=WingValve::check;
     if(active){
         if(drive<=0. || a.kg<=0. || b.kg>=b.limit_kg)return 0.;
@@ -108,6 +116,33 @@ void WingFeed::fill(const FuelTanks& layout,double capacity,double fuel){
     const double outer=layout.auxiliary.mass(capacity,fuel);
     bank_limit_kg=capacity*bank/(volume[0]+volume[1]);
     const double supplied=std::min(fuel-outer,bank_limit_kg);
+    const auto& spec=airframe(layout.model);
+    // Mains are serviced for equal endurance: each takes the same share of
+    // what its own engines burn, until the smaller one is full.
+    std::array<double,max_engines/2> room{},load{};
+    for(const auto& c:geometry)if(c.bank>=0)room.at(c.bank)+=bank_limit_kg*c.volume_m3/bank;
+    for(int e=0;e<spec.engine_count;++e){
+        unsigned served=0;
+        for(const auto& tap:plan->pickups())
+            if(geometry[tap.cell].bank>=0 && (tap.pairs&(1u<<(e/2))))served|=1u<<geometry[tap.cell].bank;
+        for(std::size_t b=0;b<banks.size();++b)if(served&(1u<<b))
+            banks[b].rated_kg_s+=.5*design_fuel_flow(spec.units[e])/std::popcount(served);
+    }
+    double due=supplied;
+    for(std::size_t round=0;round<room.size() && due>1.e-9;++round){
+        double sum=0.;
+        for(std::size_t b=0;b<room.size();++b)if(load[b]<room[b])sum+=banks[b].rated_kg_s;
+        if(sum<=0.)break;
+        const double offered=due;
+        for(std::size_t b=0;b<room.size();++b)if(load[b]<room[b]){
+            const double kg=std::min(room[b]-load[b],offered*banks[b].rated_kg_s/sum);
+            load[b]+=kg;due-=kg;
+        }
+    }
+    // What is left belongs to a bank without an engine of its own.
+    double free=0.;
+    for(std::size_t b=0;b<room.size();++b)free+=room[b]-load[b];
+    if(free>0.)for(std::size_t b=0;b<room.size();++b)load[b]+=std::min(1.,due/free)*(room[b]-load[b]);
     for(std::size_t i=0;i<cells.size();++i){
         const auto& box=geometry[i];
         auto& c=cells[i];
@@ -116,13 +151,12 @@ void WingFeed::fill(const FuelTanks& layout,double capacity,double fuel){
         space_kg[box.auxiliary]+=c.limit_kg;
         if(box.bank>=0){
             banks.at(box.bank).usable_kg+=bank_limit_kg*box.volume_m3/bank;
-            c.kg=supplied*box.volume_m3/bank;
+            c.kg=load[box.bank]*(bank_limit_kg*box.volume_m3/bank)/room[box.bank];
         }
         else if(box.auxiliary)c.kg=outer*box.volume_m3/volume[1];
         else if(flap_volume>0. && box.bay<0)c.kg=flap*box.volume_m3/flap_volume;
         else c.kg=std::max(0.,fuel-outer-supplied-flap)*box.volume_m3/(volume[0]-bank-flap_volume);
     }
-    const auto& spec=airframe(layout.model);
     for(int j=0;j<plan->ports;++j){
         const int index=plan->pickups()[j].cell;
         auto& box=cells[index];
@@ -176,6 +210,32 @@ void WingFeed::refresh(){
         if(main_deficit()>=plan->open_deficit_kg)receiving=true;
         if(main_deficit()<=1.e-8)receiving=false;
     }
+    // A main tank with fuel for longer than another feeds the engines of both
+    // through the crossfeed manifold until they are level again. Its pumps then
+    // have the higher pressure and the check valves of the others stay shut.
+    // On the 747-400 these are the override pumps of mains 2 and 3.
+    double shortest=1.e30,longest=-1.;
+    int richest=-1;
+    for(std::size_t b=0;b<banks.size();++b)if(banks[b].rated_kg_s>0.){
+        const double seconds=banks[b].mass_kg/banks[b].rated_kg_s;
+        shortest=std::min(shortest,seconds);
+        if(seconds>longest){longest=seconds;richest=static_cast<int>(b);}
+    }
+    if(richest<0)return;
+    const auto surplus=[&](int b){return banks[b].mass_kg-shortest*banks[b].rated_kg_s;};
+    if(crossfeed>=0 && surplus(crossfeed)<=0.)crossfeed=-1;
+    if(crossfeed<0 && surplus(richest)>.02*banks[richest].usable_kg)crossfeed=richest;
+}
+
+bool WingFeed::feeds(int pickup,int engine)const{
+    const auto taps=plan->pickups();
+    if(!pumps[pickup].open)return false;
+    if(crossfeed>=0){
+        const auto geo=plan->cells();
+        for(std::size_t i=0;i<taps.size();++i)
+            if(pumps[i].open && geo[taps[i].cell].bank==crossfeed)return geo[taps[pickup].cell].bank==crossfeed;
+    }
+    return taps[pickup].pairs&(1u<<(engine/2));
 }
 
 void WingFeed::equilibrate(const FuelTanks& layout,int side,Vec down){
@@ -357,7 +417,8 @@ void WingFeed::step(const FuelTanks& layout,int side,Vec at_datum,double power,d
         double drive=power;
         if(p.mode==WingValve::flap)drive=receiving?flap_drive*std::sqrt(plan->flap_pa/delivery_pa):0.;
         else if(p.mode==WingValve::electric)drive=electrical;
-        else if(p.mode==WingValve::ejector){
+        else if(p.mode==WingValve::motive)drive=shaft_drive;
+        else if(p.mode==WingValve::ejector || p.mode==WingValve::scavenge){
             // Scavenge requires motive flow from the receiving main's
             // own boost circuit, not another engine's electrical supply.
             drive=0.;
@@ -367,6 +428,10 @@ void WingFeed::step(const FuelTanks& layout,int side,Vec at_datum,double power,d
             drive=0.;
         double transfer=p.transfer(a,b,geo,drive,dt);
         if(p.mode==WingValve::flap)transfer=std::min(transfer,main_deficit());
+        // A scavenge pickup makes good what the engines on that pump draw
+        // at their rating, and no more.
+        if(p.mode==WingValve::scavenge || p.mode==WingValve::motive)for(std::size_t j=0;j<taps.size();++j)if(taps[j].cell==p.to)
+            transfer=std::min(transfer,pumps[j].section_m2*rho*delivery_velocity_mps*dt);
         exchanged_kg[i]=transfer;
         if(geo[p.to].bank>=0 && geo[p.from].bank<0)banks[geo[p.to].bank].incoming_kg+=transfer;
         if(transfer>0.){a.out+=transfer;b.in+=transfer;}
@@ -481,7 +546,7 @@ double WingFeed::pressure(int engine)const{
     if(!plan)return 0.;
     const auto taps=plan->pickups();
     double pressure=0.;
-    for(std::size_t i=0;i<taps.size();++i)if(pumps[i].open && (taps[i].pairs&(1u<<(engine/2))))
+    for(std::size_t i=0;i<taps.size();++i)if(feeds(static_cast<int>(i),engine))
         pressure=std::max(pressure,pumps[i].pressure);
     return pressure;
 }
@@ -489,11 +554,10 @@ double WingFeed::pressure(int engine)const{
 void WingFeed::request(int engine,double kg_s){
     if(!plan)return;
     const auto taps=plan->pickups();
-    const unsigned bit=1u<<(engine/2);
     double sum=0.;
-    for(std::size_t i=0;i<taps.size();++i)if(pumps[i].open && (taps[i].pairs&bit))
+    for(std::size_t i=0;i<taps.size();++i)if(feeds(static_cast<int>(i),engine))
         sum+=pumps[i].pressure;
-    if(sum>0.)for(std::size_t i=0;i<taps.size();++i)if(pumps[i].open && (taps[i].pairs&bit))
+    if(sum>0.)for(std::size_t i=0;i<taps.size();++i)if(feeds(static_cast<int>(i),engine))
         pumps[i].rate_kg_s+=kg_s*pumps[i].pressure/sum;
 }
 

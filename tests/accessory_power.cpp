@@ -602,19 +602,22 @@ void depletion(){
           weak.electrical.cell_heat_w>healthy.electrical.cell_heat_w,"battery damage did not limit the loaded bus");
 }
 
-double pickup_test(int hz,double lateral,double kg_s) {
+double pickup_test(const char* id,int hz,double lateral,double kg_s,bool drives=true) {
     // Isolated supply rig. Keep angular velocity, normal acceleration,
     // usable mass and demand fixed while changing lateral acceleration.
     // Debit each collector's parent tank, never an extra mass reservoir.
     set_physics_hz(hz);
-    Bench b("MiG-29A");
+    Bench b(id);
     auto& f=b.flight;
     f.tanks_kg={40.,40.,25.};
     f.fuel_kg=105.;
-    f.mass_kg=airframe("MiG-29A").dry_mass+f.fuel_kg;
+    f.mass_kg=airframe(id).dry_mass+f.fuel_kg;
     f.nz=.45;
     f.p_rad_s=1.4;
     f.acceleration.x=lateral;
+    // Shafts below the speed at which their fuel pump delivers. The electric
+    // boost pumps run on from the battery.
+    if(!drives)for(int i=0;i<2;++i)f.engines[i].n2=9.;
     b.command.stick.throttle=.6;
     for(int i=0;i<2;++i)f.engines[i].fuel_kg_h=kg_s*3600.;
     double withdrawn=0.;
@@ -701,16 +704,23 @@ int main(){
         generator_branches();
         installed_sources();
         depletion();
-        const double supported=pickup_test(480,0.,1.6);
-        const double uncovered=pickup_test(480,1.3,1.6);
+        const double supported=pickup_test("B-1B",480,0.,1.6);
+        const double uncovered=pickup_test("B-1B",480,1.3,1.6);
         check(supported==8. && uncovered<supported,"relative liquid motion had no effect");
+        // The jet pumps in the wing tanks of the MiG-29 (GAF T.O. 1F-MIG29-1,
+        // page 1-41) reach fuel that runs away from the strainers. They stop
+        // with the pump on the accessory drives that gives their motive fuel.
+        const double level=pickup_test("MiG-29A",480,0.,1.6),swept=pickup_test("MiG-29A",480,1.3,1.6);
+        const double unpowered=pickup_test("MiG-29A",480,1.3,1.6,false);
+        check(level==8. && swept==8.,"wing jet pumps left fuel behind");
+        check(unpowered<swept,"wing jet pumps ran without motive fuel");
         std::cout<<"pickup window "<<supported<<" s supplied, lateral load interruption at "
-                 <<uncovered<<" s\n";
-        const double dry=pickup_test(720,1.3,2.);
+                 <<uncovered<<" s, wing jet pumps "<<swept<<" s, without motive fuel "<<unpowered<<" s\n";
+        const double dry=pickup_test("B-1B",720,1.3,2.);
         check(dry<uncovered,"higher draw did not shorten collector endurance");
         const auto ref=loss(720);
         for(int hz:{30,120,360,480}){
-            near(pickup_test(hz,1.3,2.),dry,2./hz,"feed interruption dt");
+            near(pickup_test("B-1B",hz,1.3,2.),dry,2./hz,"feed interruption dt");
             const auto t=loss(hz);
             near(t.charge,ref.charge,.000001,"charge dt");
             near(t.voltage,ref.voltage,.001,"bus voltage dt");

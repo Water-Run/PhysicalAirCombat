@@ -22,7 +22,7 @@ struct WingPocket {
         return {down.x+rise*down.y+sweep*down.z,down.y,down.z};
     }
 };
-enum class WingValve { hole,check,pump,valve,electric,ejector,flap };
+enum class WingValve { hole,check,pump,valve,electric,ejector,flap,scavenge,motive };
 struct WingCharge;
 struct WingPassage {
     int from,to;
@@ -82,12 +82,14 @@ struct WingFeed {
     std::array<double,2> space_kg{};
     double bank_kg{},bank_limit_kg{};
     double flap_kg{},flap_limit_kg{},flap_drive{},pack_access{};
+    double shaft_drive=1.; // pump on the accessory drives, for jet pumps with their own motive fuel
     bool receiving=false;
     double main_deficit()const{return std::max(0.,rated_kg-flap_limit_kg-accounted_kg+flap_kg);}
     struct Bank {
-        double usable_kg{},mass_kg{},incoming_kg{};
+        double usable_kg{},mass_kg{},incoming_kg{},rated_kg_s{};
     };
     std::array<Bank,max_engines/2> banks{};
+    int crossfeed=-1; // main tank whose pumps now override the others
     Vec shift{},initial_offset{};
     void fill(const FuelTanks&,double capacity,double fuel);
     void equilibrate(const FuelTanks&,int side,Vec gravity_at_datum);
@@ -98,6 +100,7 @@ struct WingFeed {
               Vec omega={},Vec alpha={},double electrical=0.);
     void refresh();
     double pressure(int engine)const;
+    bool feeds(int pickup,int engine)const;
     void request(int engine,double kg_s);
     int locate(int panel,int bay,Vec position)const;
     double breach_head(int index,Vec position,double height_fraction)const;

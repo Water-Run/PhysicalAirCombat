@@ -663,6 +663,7 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
                 tank.wing.pack_access=unit(damage.fuel_path[i]);
                 tank.wing.flap_drive=low?driven*tank.wing.pack_access:0.;
             }
+            tank.wing.shaft_drive=driven*damage.fuel_path[i];
             tank.wing.step(layout,i,-load/gravity,pump,fixed_dt,omega,f.angular_accel,bus);
             state_.controls.wing_fuel_shift[i]=tank.wing.shift;
         }

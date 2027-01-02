@@ -169,6 +169,7 @@ def cells_for(spec,layout,config,regions):
             c["aux"]=p["name"] in config.get("outer",[])
             c["bank"]=next((i for i,(x0,x1,a,b) in enumerate(regions) if x0<c["center"][0]<x1 and
                             a<.5*(c["a"]+c["b"])<b),-1)
+            if p["name"] in config.get("mains",[]):c["bank"]=config["mains"].index(p["name"])
         out.extend(cells)
     return out
 
@@ -195,9 +196,11 @@ def inlet_positions(spec,layout,config,regions,cells):
             if len(spans)<2:raise ValueError("separate boost pumps need distinct wet sections")
             ports=[(x,sum(interval)*.5) for interval in (spans[0],spans[-1])]
     chosen=[]
-    for i,(x,q) in enumerate(ports):
+    # Main tanks that share no liquid may carry several pumps each.
+    owners=config.get("port_mains") or ([min(i,len(regions)-1) for i in range(len(ports))] if regions else [None]*len(ports))
+    for (x,q),owner in zip(ports,owners,strict=True):
         match=[j for j,c in enumerate(cells) if not c["remote"] and not c["aux"] and
-               c["lo"]<=x<=c["hi"] and c["a"]<=q<=c["b"] and (not regions or c["bank"]==min(i,len(regions)-1))]
+               c["lo"]<=x<=c["hi"] and c["a"]<=q<=c["b"] and owner in (None,c["bank"])]
         if not match:
             raise ValueError(f"pickup {(x,q)} outside the main wet box")
         j=match[0]
@@ -288,6 +291,18 @@ def joint(a,b):
     return None
 
 
+def bottom(c):
+    """Lowest height of the lower skin, at the end to which the bay droops."""
+    return c["center"][1]-c["half"][1]-abs(c["dy"])*c["half"][0]
+
+
+def sump(c,end=0):
+    """Station and chord fraction of that corner, one tenth of the bay inside it."""
+    if c["remote"]:return None
+    side=end or (-1. if c["dy"]>0. else 1.)
+    return c["center"][0]+.9*side*c["half"][0],.5*(c["a"]+c["b"])
+
+
 def gallery(cells,station):
     x,q=station
     return next(i for i,c in enumerate(cells) if not c["remote"] and c["bank"]<0 and
@@ -301,15 +316,20 @@ def plumbing(cells,pumps,config):
     receivers={q["cell"] for q in pumps}
     lines=[]
     neighbours=[set() for _ in cells]
-    def connect(i,j,mode,pair=None,intake=None):
+    def connect(i,j,mode,pair=None,intake=None,branches=1):
         a,b=cells[i],cells[j]
         end1,end2,width=pair or ((0.,0.),(0.,0.),.22)
         if intake:
             x,q=intake
             end1=(x-a["center"][0],a["half"][2]*(2.*(q-a["a"])/(a["b"]-a["a"])-1.))
-            width=min(width,2.*(a["half"][0]-abs(end1[0])),2.*(a["half"][2]-abs(end1[1])))
+            # The mouth stands against the end rib, one tenth of the bay or
+            # its own width inside it.
+            mouth=min(.022,.3*a["half"][0],.3*a["half"][2])
+            edge=a["half"][0]-1.1*mouth
+            if abs(end1[0])>edge:end1=(math.copysign(edge,end1[0]),end1[1])
+            width=min(width,mouth/.22)
         r=min(.038,width*.22,.315*min(a["half"][1],b["half"][1]))
-        if mode in ("pump","valve"):r=min(.022,r)
+        if mode in ("pump","valve","scavenge","motive"):r=min(.022,r)/math.sqrt(branches)
         if mode=="pump":
             mode="flap" if "pack" in config and a["bay"]<0 else config.get("transfer","pump")
         def floor(p,c):
@@ -327,7 +347,7 @@ def plumbing(cells,pumps,config):
         if mode=="hole":neighbours[j].add(i)
 
     def protected(i):
-        return i in receivers and "rib_checks" not in config and "pack" not in config
+        return i in receivers and not {"rib_checks","pack","mains"}&config.keys()
     for i,a in enumerate(cells):
         if "host" in a:
             j=a["host"]
@@ -387,8 +407,28 @@ def plumbing(cells,pumps,config):
                 else:connect(i,j,"hole")
                 reached.add(i)
                 continue
-            connect(i,j,"valve" if cells[i]["aux"] else "pump")
-            reached.add(i)
+            # The line starts in the sump of the tank it drains, not in the
+            # bay that happens to lie next to the receiver.
+            tank={i}
+            while grown:={b for a in tank for b in neighbours[a]}|{b for b,n in enumerate(neighbours) if n&tank}:
+                if grown<=tank:break
+                tank|=grown
+            low=min(tank,key=lambda k:(bottom(cells[k]),k))
+            mode="valve" if cells[i]["aux"] else "pump"
+            # An auxiliary manifold has a valve to every main tank it can feed.
+            served=[j]
+            if cells[i]["aux"] and "mains" in config:
+                served=[min((q for q in receivers if cells[q]["bank"]==b),key=lambda q:distance(low,q))
+                        for b in range(len(config["mains"]))]
+            for q in served:connect(low,q,mode,intake=sump(cells[low]),branches=len(served))
+            if cells[i]["aux"] and config.get("branch_pumps",1)>1 and len(tank)>1:
+                # The plan shows a second pump. Put it at the other end.
+                ends=[k for k in tank if abs(cells[k]["center"][0]-cells[low]["center"][0])>
+                      .8*max(abs(cells[q]["center"][0]-cells[low]["center"][0]) for q in tank)]
+                other=min(ends,key=lambda k:(bottom(cells[k]),k))
+                for q in served:connect(other,q,mode,branches=len(served),
+                                        intake=sump(cells[other],math.copysign(1.,cells[other]["center"][0]-cells[low]["center"][0])))
+            reached|=tank
         reached|=more
     if "pack" in config:
         # A separate DC transfer pickup in the leading edge and in the
@@ -405,20 +445,53 @@ def plumbing(cells,pumps,config):
             if other:
                 i=min(other,key=lambda i:(cells[i]["center"][1]-cells[i]["half"][1],distance(i,j)))
                 if j not in neighbours[i]:connect(i,j,"pump")
+    if "pack" not in config:
+        # Where the lower skin falls below the strainer of the installed pump,
+        # a scavenge pickup at the lowest corner returns that liquid to the bay
+        # of the pump. It stops with that pump, or with the accessory drives of
+        # the engines where a manual names their pump as the source of motive
+        # fuel. "scavenge" in wing-feed.json holds the types with a source. For
+        # the rest the pickup is assumed. Its place
+        # is fitted, its flow is at most the rating of the engines on that pump.
+        for group in tanks(cells,lines):
+            low=min(group,key=lambda k:(bottom(cells[k]),k))
+            served={}
+            for q in pumps:
+                if q["cell"] in group:served.setdefault(q["engines"],[]).append(q)
+            for taps in served.values():
+                if any(low in (q["cell"],cells[q["cell"]].get("host")) for q in taps):continue
+                strainer=min(cells[q["cell"]]["center"][1]+q["point"][1]-q["radius"] for q in taps)
+                if bottom(cells[low])>=strainer:continue
+                near=min(taps,key=lambda q:distance(low,q["cell"]))
+                connect(low,near["cell"],config["scavenge_drive"],intake=sump(cells[low]))
     return lines
+
+
+def tanks(cells,lines):
+    """Bays that share liquid through holes and flaps."""
+    owner=list(range(len(cells)))
+    def root(i):
+        while owner[i]!=i:i=owner[i]
+        return i
+    for i,j,mode,*_ in lines:
+        if mode in ("hole","check"):owner[root(i)]=root(j)
+    groups={}
+    for i in range(len(cells)):groups.setdefault(root(i),set()).add(i)
+    return list(groups.values())
 
 
 def network(key,spec,layout):
     if not layout["wing"]:return None
     config=dict(CONFIG.get(key,{}))
     config["model_spars"]=REFERENCE["model_spars"].get(key,{})
+    config["scavenge_drive"]=REFERENCE["scavenge"].get(key,{}).get("drive","scavenge")
     config["outer"]=ft.wing_cells.plans().get(key,{}).get("wing_branch",{}).get("names",[])
     regions=reservoirs(spec,layout,config)
     cells=cells_for(spec,layout,config,regions)
     pumps=inlet_positions(spec,layout,config,regions,cells)
     # Retain explicit service compartments where the plans have them.
     # Otherwise intersect the measured pump installation with its bay.
-    if (layout["panels"] and not regions) or not ("ports" in config or regions):
+    if "mains" not in config and ((layout["panels"] and not regions) or not ("ports" in config or regions)):
         seat(layout,cells,pumps,spec["plan"])
     links=plumbing(cells,pumps,config)
     volume=sum(c["volume"] for c in cells)
@@ -434,7 +507,7 @@ def generate(fleet,layouts,val):
     report=io.StringIO()
     csvout=csv.writer(report,lineterminator="\n")
     csvout.writerow(["aircraft","cells_per_wing","holes","checks","pumped","pump_cell_litres","feed_zone_equivalent_litres",
-                   "collector_geometry","feed_volume_basis","basis","reference"])
+                   "collector_geometry","feed_volume_basis","basis","reference","scavenge","scavenge_basis"])
     vec=lambda v:"{"+",".join(map(val,v))+"}"
     for key,layout in layouts.items():
         try:
@@ -442,7 +515,7 @@ def generate(fleet,layouts,val):
         except (ValueError,AssertionError) as e:
             raise ValueError(f"{key}: {e}") from e
         if not net:
-            csvout.writerow([key,0,0,0,0,"","","","","no wing fuel",""])
+            csvout.writerow([key,0,0,0,0,"","","","","no wing fuel","",0,""])
             continue
         cells,links,pumps=net
         where=[len(boxes),len(cells),len(pipes),len(links),len(ports),len(pumps)]
@@ -477,13 +550,15 @@ def generate(fleet,layouts,val):
         if "feed_usable_l" in details:measure="published usable litres"
         elif "feed_usable_us_gal" in details:measure="published usable quantity converted from US gal"
         elif "feed_ground_us_gal" in details:measure="ground quantity converted from US gal"
+        elif "mains" in details:measure="tank-plans.json"
         elif banks:measure="model volume fit"
         reference=details.get("capacity_source",details.get("source",""))
-        powered=sum(modes.count(m) for m in ("pump","valve","electric","ejector","flap"))
+        powered=sum(modes.count(m) for m in ("pump","valve","electric","ejector","flap","scavenge","motive"))
         csvout.writerow([key,len(cells),modes.count("hole"),modes.count("check"),powered,
                          " / ".join(f'{1000*cells[q["cell"]]["volume"]:.3f}' for q in pumps),
                          " / ".join(f"{v:.3f}" for v in by_bank),
-                         method,measure,basis,reference])
+                         method,measure,basis,reference,modes.count("scavenge")+modes.count("motive"),
+                         "" if not {"scavenge","motive"}&set(modes) else "documented" if key in REFERENCE["scavenge"] else "assumed"])
     out=["// SPDX-License-Identifier: GPL-3.0-or-later","// Generated by tools/wing_feed.py via tools/aircraft.py. Right wing, SI units."]
     for header,items in [("WingPocket pockets",boxes),("WingPassage passages",pipes),("WingPickup pickups",ports),("WingPlan plans",plans)]:
         out += ["constexpr "+header+"[] = {",*items,"};"]
