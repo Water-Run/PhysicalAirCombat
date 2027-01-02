@@ -624,21 +624,39 @@ void liner_trial(Terrain& atlas){
         if(profile==4){t.height=62.;t.bank=70.;t.pitch=-22.;t.speed=385.;t.sink=136.;}
         World w("data/fdm",atlas,m);
         auto& a=w.at(0);
-        double peak=0.,spin=0.,initial=a.flight.mass_kg;
+        double peak=-1.e9,centre=-1.e9,spin=0.,initial=a.flight.mass_kg;
         for(int i=0;i<3*w.hz && a.end!=End::shattered;++i){
             w.step();
-            if(a.end==End::wreck && !t.crossing)peak=std::max(peak,a.flight.climb_mps);
+            if(profile==3 && a.structure.integrity()<1.){
+                // A scrap of 300 kg tumbles up at 0 to 6 m/s, by chance. What
+                // may not recoil is the hull while it is one, and the centre
+                // of everything that is left.
+                const bool whole=a.end!=End::shattered && a.flight.mass_kg>1.e-6;
+                if(whole && a.flight.mass_kg>=initial/8.)peak=std::max(peak,a.flight.climb_mps);
+                Vec momentum=whole?Motion::flight(a.flight).velocity*a.flight.mass_kg:Vec{};
+                double kg=whole?a.flight.mass_kg:0.;
+                for(const auto& d:w.debris){momentum+=d.vel*d.mass;kg+=d.mass;}
+                for(const auto& c:w.wreckage)for(const auto& s:c.shards){
+                    if(!s.sleeping)momentum+=s.velocity*s.mass;
+                    kg+=s.mass;
+                }
+                centre=std::max(centre,momentum.y/kg);
+            }
             spin=std::max(spin,Motion::flight(a.flight).omega.length());
         }
         check(a.flight.mass_kg>=0. && spin<36.,"airliner mass or angular instability");
         if(profile<3)check(a.last_collision>=0 && a.structure.integrity()<1.,"liner crossing missed");
-        if(profile==3)check(peak<4. && a.flight.mass_kg<.8*initial,"liner recoiled as rigid hull");
+        if(profile==3){
+            std::cout<<"liner 3 hull rises "<<peak<<" centre of all pieces "<<centre<<" m/s, "<<a.flight.mass_kg/initial<<" of the mass left"<<std::endl;
+            check(peak<4. && a.flight.mass_kg<.8*initial,"liner recoiled as rigid hull");
+            check(centre<2.,"the wreck as a whole recoiled");
+        }
         if(profile==4)check(a.end==End::shattered,"high-energy impact preserved the parent");
         for(int k=0;k<a.spec.engine_count;++k){
             auto& pod=a.structure.part(engine_part(k));
             check(pod.detached || !a.structure.part(pod.parent).detached,"engine on missing wing");
         }
-        std::cout<<"liner "<<profile<<" end "<<int(a.end)<<" rebound "<<peak<<" spin "<<spin
+        std::cout<<"liner "<<profile<<" end "<<int(a.end)<<" spin "<<spin
                  <<" remaining "<<a.flight.mass_kg/initial<<" breaks ";
         for(int j:{0,1,2,3,4,7,8,11,14,15}){
             auto& p=a.structure.part(j);
